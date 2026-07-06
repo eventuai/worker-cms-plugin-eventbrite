@@ -1,0 +1,40 @@
+name = "worker-cms-plugin-eventbrite"
+main = "src/index.ts"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+# Admin view templates (LiquidJS + JSON templates, mirroring the CMS). The Worker
+# runs first for every request and reads these internally via the VIEWS binding,
+# so the files are never served publicly.
+[assets]
+directory = "./views"
+binding = "VIEWS"
+run_worker_first = true
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[vars]
+# Base URL of the CMS Worker — where this plugin reaches the F1 page read/write
+# API ({CMS_URL}/__cms/*) to read/create event, guest list and guest pages.
+CMS_URL = "https://cms.eventuai.com"
+# Public origin of THIS plugin Worker. Used to build the Eventbrite webhook
+# endpoint URL (Eventbrite calls it back). Must be reachable from the internet.
+# PUBLIC_BASE_URL = "https://eventbrite.eventuai.com"
+
+# The CMS forwards this secret on every admin call, and this plugin sends it back
+# on every F1 write-back call. It also signs the unguessable webhook path token.
+# Set it to THIS plugin's dedicated secret — shown in the CMS admin under
+# Plugins → (this plugin) → Edit → Shared secret:
+#   wrangler secret put PLUGIN_SECRET
+
+# Per-connection Eventbrite private OAuth token store (keyed by connection page
+# id). Tokens are secrets, so they live here rather than in a CMS page.
+[[kv_namespaces]]
+binding = "EB_TOKENS"
+id = "<kv-id>"
+
+# Backstop poll — reconcile mapped events on a cron tick in case a webhook was
+# missed. Kept light (changed_since + continuation, only mapped events).
+[triggers]
+crons = ["*/15 * * * *"]

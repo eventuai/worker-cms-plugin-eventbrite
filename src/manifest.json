@@ -1,0 +1,21 @@
+{
+  "id": "eventbrite",
+  "name": "Eventbrite",
+  "version": "0.1.0",
+  "nav": [
+    { "label": "Eventbrite", "href": "eventbrite", "roles": ["admin", "editor"] }
+  ],
+  "permissions": [
+    { "value": "eventbrite:view", "label": "Eventbrite: view connections and sync status" },
+    { "value": "eventbrite:manage", "label": "Eventbrite: connect accounts, import and sync attendees" }
+  ],
+  "contentTypes": {
+    "writeTypes": ["event", "mail_list", "guest"],
+    "readTypes": ["event", "mail_list", "guest"],
+    "blueprint": {
+      "eb_connection": [
+        "@org_id", "@org_name", "@webhook_id", "@synced_at", "name:text/title"
+      ]
+    }
+  }
+}

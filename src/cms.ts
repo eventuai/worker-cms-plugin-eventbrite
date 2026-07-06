@@ -1,0 +1,117 @@
+// ============================================================
+// Eventbrite plugin — CMS bridge.
+//
+// Reuses the shared F1 client/types and neutral lect readers from
+// @lionrockjs/worker-cms-plugin. This plugin writes `event`, `mail_list` and
+// `guest` pages that are OWNED by the events plugin's blueprint — the host lets
+// us because they are declared here as writeTypes/readTypes and admin-approved
+// (see manifest.json + README). We never redeclare their blueprints, so the
+// events plugin's page editor and dashboard keep owning them.
+// ============================================================
+
+import {
+  CmsClient as BaseCmsClient,
+  attr,
+  compareByWeightThenName,
+  items,
+  localized,
+  pointer,
+  type CmsClientEnv,
+  type CmsPage,
+  type CmsPageInput,
+  CmsApiError,
+  CmsNotConfiguredError,
+} from '@lionrockjs/worker-cms-plugin';
+
+/** Manifest id — must equal MANIFEST.id and the CMS-registered plugin id. */
+export const PLUGIN_ID = 'eventbrite';
+
+export {
+  CmsApiError,
+  CmsNotConfiguredError,
+  attr,
+  compareByWeightThenName,
+  items,
+  localized,
+  pointer,
+  type CmsClientEnv,
+  type CmsPage,
+  type CmsPageInput,
+};
+
+/**
+ * CmsClient that stamps x-acting-user-id (when set) onto every call, so the
+ * host charges credit costs to the signed-in admin. Mirrors the wrapper in
+ * cms-plugin-events/src/cms.ts.
+ */
+export class CmsClient extends BaseCmsClient {
+  private actingUserId: string | null = null;
+
+  constructor(env: CmsClientEnv) {
+    super({
+      cmsUrl: env.CMS_URL,
+      pluginSecret: env.PLUGIN_SECRET,
+      pluginId: PLUGIN_ID,
+      fetcher: (input, init) => globalThis.fetch(input, this.withActingUser(init)),
+    });
+  }
+
+  actAs(userId: string | number | null | undefined): this {
+    this.actingUserId = userId === null || userId === undefined || userId === '' ? null : String(userId);
+    return this;
+  }
+
+  get hasActingUser(): boolean {
+    return this.actingUserId !== null;
+  }
+
+  private withActingUser(init?: RequestInit): RequestInit {
+    if (!this.actingUserId) return init ?? {};
+    const headers = new Headers(init?.headers);
+    headers.set('x-acting-user-id', this.actingUserId);
+    return { ...init, headers: Object.fromEntries(headers.entries()) };
+  }
+}
+
+/**
+ * Real check-in entries for a guest. The host seeds every blueprint block,
+ * including `checkin`, with one empty row on create; a row counts only once it
+ * carries an actual status or date. (Copied from cms-plugin-events so this
+ * plugin agrees with the events dashboard on what "checked in" means.)
+ */
+export function checkins(lect: Record<string, unknown>): Array<Record<string, unknown>> {
+  return items(lect, 'checkin').filter(
+    (entry) => String(entry.status ?? '').trim() !== '' || String(entry.date ?? '').trim() !== '',
+  );
+}
+
+/** All pages of a type carrying a given lect scalar value, paging past the host's per-request cap. */
+export async function listAllByLect(
+  cms: CmsClient,
+  pageType: string,
+  match: (lect: Record<string, unknown>) => boolean,
+  { limit = 500, cap = 5000 }: { limit?: number; cap?: number } = {},
+): Promise<CmsPage[]> {
+  const out: CmsPage[] = [];
+  for (let offset = 0; offset < cap; offset += limit) {
+    const { pages, total } = await cms.list(pageType, { limit, offset });
+    for (const page of pages) if (match(page.lect)) out.push(page);
+    if (offset + pages.length >= total || pages.length === 0) break;
+  }
+  return out;
+}
+
+/** Guests of a list (by the canonical `mail_list` lect pointer), paging past the cap. */
+export async function listGuestsOfList(
+  cms: CmsClient,
+  listId: number,
+  { limit = 500, cap = 20000 }: { limit?: number; cap?: number } = {},
+): Promise<CmsPage[]> {
+  const out: CmsPage[] = [];
+  for (let offset = 0; offset < cap; offset += limit) {
+    const { pages, total } = await cms.list('guest', { pointer: { key: 'mail_list', value: listId }, limit, offset });
+    out.push(...pages);
+    if (offset + pages.length >= total || pages.length === 0) break;
+  }
+  return out;
+}

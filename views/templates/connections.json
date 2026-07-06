@@ -1,0 +1,4 @@
+{
+  "sections": { "main": { "type": "connections" } },
+  "order": ["main"]
+}

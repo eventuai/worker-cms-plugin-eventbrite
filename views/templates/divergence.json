@@ -1,0 +1,4 @@
+{
+  "sections": { "main": { "type": "divergence" } },
+  "order": ["main"]
+}

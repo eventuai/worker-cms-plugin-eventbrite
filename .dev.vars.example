@@ -1,0 +1,17 @@
+# Local development variables for the Eventbrite plugin Worker.
+# Copy this file to `.dev.vars` and fill in real values. `.dev.vars` is
+# gitignored and never committed; values here override `[vars]` in wrangler.toml
+# while running `wrangler dev`.
+
+# Base URL of the CMS Worker the plugin reads/writes through ({CMS_URL}/__cms/*).
+# Point this at your locally running CMS dev server (default port 8787).
+CMS_URL=http://localhost:8787
+
+# Shared secret the CMS forwards on every admin call and the plugin sends back on
+# every F1 write. Also signs the webhook path token. MUST match this plugin's
+# PLUGIN_SECRET as registered in the CMS admin, or every plugin call 403s.
+PLUGIN_SECRET=replace-with-the-cms-plugin-secret
+
+# Public origin of THIS plugin Worker — Eventbrite calls the webhook back here.
+# For local testing point Eventbrite at a tunnel (e.g. cloudflared) to this port.
+# PUBLIC_BASE_URL=http://localhost:8789
