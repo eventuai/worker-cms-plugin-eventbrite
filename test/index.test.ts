@@ -41,7 +41,7 @@ function kv(): FakeKV {
   } as unknown as FakeKV;
 }
 
-/** Minimal in-memory F1 page store standing in for {CMS_URL}/__cms/*. */
+/** Minimal in-memory Plugin API page store standing in for {CMS_URL}/__cms/*. */
 function cmsStore() {
   const pages = new Map<number, CmsPage>();
   let nextId = 1;

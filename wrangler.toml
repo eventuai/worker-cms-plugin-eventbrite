@@ -15,15 +15,15 @@ run_worker_first = true
 binding = "CF_VERSION_METADATA"
 
 [vars]
-# Base URL of the CMS Worker — where this plugin reaches the F1 page read/write
-# API ({CMS_URL}/__cms/*) to read/create event, guest list and guest pages.
+# Base URL of the CMS Worker — where this plugin reaches the Plugin API
+# ({CMS_URL}/__cms/*, page read/write) to read/create event, guest list and guest pages.
 CMS_URL = "https://cms.eventuai.com"
 # Public origin of THIS plugin Worker. Used to build the Eventbrite webhook
 # endpoint URL (Eventbrite calls it back). Must be reachable from the internet.
 # PUBLIC_BASE_URL = "https://eventbrite.eventuai.com"
 
 # The CMS forwards this secret on every admin call, and this plugin sends it back
-# on every F1 write-back call. It also signs the unguessable webhook path token.
+# on every Plugin API write-back call. It also signs the unguessable webhook path token.
 # Set it to THIS plugin's dedicated secret — shown in the CMS admin under
 # Plugins → (this plugin) → Edit → Shared secret:
 #   wrangler secret put PLUGIN_SECRET

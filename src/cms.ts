@@ -1,7 +1,7 @@
 // ============================================================
 // Eventbrite plugin — CMS bridge.
 //
-// Reuses the shared F1 client/types and neutral lect readers from
+// Reuses the shared Plugin API client/types and neutral lect readers from
 // @lionrockjs/worker-cms-plugin. This plugin writes `event`, `mail_list` and
 // `guest` pages that are OWNED by the events plugin's blueprint — the host lets
 // us because they are declared here as writeTypes/readTypes and admin-approved

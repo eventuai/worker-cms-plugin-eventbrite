@@ -38,14 +38,14 @@ if you need the two sides to match.
 ## How it fits together
 
 ```
-Eventbrite  ──webhook──▶  this Worker  ──F1 write──▶  CMS (event/mail_list/guest pages)
+Eventbrite  ──webhook──▶  this Worker  ──Plugin API write──▶  CMS (event/mail_list/guest pages)
    ▲  API GET (attendees) ─┘                                     ▲
    └──────────── poll (cron, changed_since) ───────────┘   events plugin reads/renders them
 ```
 
 - Host proxies `/admin/plugins/eventbrite/<rest>` → this Worker's
   `/__plugin/admin/<rest>` (with `x-plugin-secret` + `x-cms-user`).
-- This Worker reads/writes pages via the host F1 API at `{CMS_URL}/__cms/*`.
+- This Worker reads/writes pages via the host Plugin API at `{CMS_URL}/__cms/*`.
 - Eventbrite attendee → `guest` lect carries `eventbrite_attendee_id` (the
   idempotency key), `eventbrite_order_id`, `eventbrite_barcode`,
   `eventbrite_changed`, `eventbrite_checked_in`, `source: 'eventbrite'`.
