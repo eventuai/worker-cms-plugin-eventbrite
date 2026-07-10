@@ -29,10 +29,22 @@ CMS_URL = "https://cms.eventuai.com"
 #   wrangler secret put PLUGIN_SECRET
 
 # Per-connection Eventbrite private OAuth token store (keyed by connection page
-# id). Tokens are secrets, so they live here rather than in a CMS page.
+# id; multi-tenant keys are prefixed with the tenant ref). Tokens are secrets,
+# so they live here rather than in a CMS page.
 [[kv_namespaces]]
 binding = "EB_TOKENS"
 id = "<kv-id>"
+
+# ── Multi-tenant mode (several CMS hosts → this one plugin) ────────────────────
+# One record per connected CMS. `signKey` signs the public webhook path tokens
+# (minted webhook URLs carry `?t=<tenant ref>`); the legacy env-configured
+# tenant keeps its existing unscoped EB_TOKENS keys — moving it into this
+# registry later requires reconnecting its Eventbrite accounts:
+#   wrangler kv key put --binding TENANTS "tenant:https://cms1.example.com" \
+#     '{"secret":"<32-byte hex>","signKey":"<32-byte hex>"}'
+# [[kv_namespaces]]
+# binding = "TENANTS"
+# id = "<kv-id>"
 
 # Backstop poll — reconcile mapped events on a cron tick in case a webhook was
 # missed. Kept light (changed_since + continuation, only mapped events).

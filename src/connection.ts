@@ -13,9 +13,29 @@ import { signPayload, verifyPayload } from './crypto';
 export interface ConnectionEnv {
   EB_TOKENS?: KVNamespace;
   PLUGIN_SECRET?: string;
+  /** Tenant public-token signing key (tenantClientEnv overlay); falls back to PLUGIN_SECRET. */
+  SIGN_KEY?: string;
+  /** Set by tenantClientEnv() — scopes KV token keys and webhook URLs per tenant. */
+  CMS_TENANT_REF?: string;
+  /** '1' only for the env-fallback (pre-multi-tenant) tenant. */
+  CMS_TENANT_LEGACY?: string;
 }
 
 const TOKEN_PREFIX = 'token:';
+
+/**
+ * KV key for a connection's Eventbrite token. Connection ids are CMS page ids,
+ * which collide across tenants — so KV-defined tenants' keys carry the tenant
+ * ref. The env-fallback (pre-multi-tenant) tenant keeps the unscoped keys it
+ * has always used, so existing tokens survive the upgrade; moving that tenant
+ * into the TENANTS KV registry later requires reconnecting (or renaming its
+ * `token:<id>` keys to `token:<ref>:<id>`).
+ */
+function tokenKey(env: ConnectionEnv, connectionId: number): string {
+  return env.CMS_TENANT_REF && env.CMS_TENANT_LEGACY !== '1'
+    ? `${TOKEN_PREFIX}${env.CMS_TENANT_REF}:${connectionId}`
+    : `${TOKEN_PREFIX}${connectionId}`;
+}
 
 export interface Connection {
   id: number;
@@ -78,17 +98,17 @@ export async function deleteConnection(cms: CmsClient, id: number): Promise<void
 
 export async function putToken(env: ConnectionEnv, connectionId: number, token: string): Promise<void> {
   if (!env.EB_TOKENS) throw new Error('EB_TOKENS KV binding is not configured');
-  await env.EB_TOKENS.put(`${TOKEN_PREFIX}${connectionId}`, token);
+  await env.EB_TOKENS.put(tokenKey(env, connectionId), token);
 }
 
 export async function getToken(env: ConnectionEnv, connectionId: number): Promise<string | null> {
   if (!env.EB_TOKENS) return null;
-  return env.EB_TOKENS.get(`${TOKEN_PREFIX}${connectionId}`);
+  return env.EB_TOKENS.get(tokenKey(env, connectionId));
 }
 
 export async function deleteToken(env: ConnectionEnv, connectionId: number): Promise<void> {
   if (!env.EB_TOKENS) return;
-  await env.EB_TOKENS.delete(`${TOKEN_PREFIX}${connectionId}`);
+  await env.EB_TOKENS.delete(tokenKey(env, connectionId));
 }
 
 // ── Webhook path token ─────────────────────────────────────────────────────────
@@ -104,7 +124,9 @@ export function verifyWebhookPathToken(secret: string, connectionId: number, tok
   return verifyPayload(secret, `eb-webhook:${connectionId}`, token);
 }
 
-export async function webhookEndpointUrl(secret: string, publicBase: string, connectionId: number): Promise<string> {
+export async function webhookEndpointUrl(secret: string, publicBase: string, connectionId: number, tenantRef = ''): Promise<string> {
   const token = await webhookPathToken(secret, connectionId);
-  return `${publicBase.replace(/\/+$/, '')}/webhook/${connectionId}/${token}`;
+  // `?t=<ref>` routes the shared webhook endpoint to the minting tenant; a
+  // swapped ref just fails token verification under the other tenant's key.
+  return `${publicBase.replace(/\/+$/, '')}/webhook/${connectionId}/${token}${tenantRef ? `?t=${tenantRef}` : ''}`;
 }

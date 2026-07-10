@@ -8,7 +8,7 @@
 // are surfaced for reconciliation instead (see admin.ts divergence report).
 // ============================================================
 
-import { redirect, requirePluginSecret, serveViewAsset } from '@lionrockjs/worker-cms-plugin';
+import { allTenants, requireTenant, serveViewAsset, soleTenant, tenantByRef, tenantClientEnv } from '@lionrockjs/worker-cms-plugin';
 import { CmsClient, CmsNotConfiguredError } from './cms';
 import { adminView } from './templates/views';
 import { ADMIN_BASE, handleAdmin, type AdminEnv } from './admin';
@@ -27,22 +27,30 @@ import MANIFEST from './manifest.json';
 interface PluginEnv extends AdminEnv {
   PLUGIN_SECRET?: string;
   CMS_URL?: string;
+  /** Multi-tenant registry: `tenant:<cms origin>` → TenantConfig JSON. When
+   *  unbound, CMS_URL + PLUGIN_SECRET form the single legacy tenant. */
+  TENANTS?: KVNamespace;
   VIEWS: Fetcher;
   EB_TOKENS?: KVNamespace;
   PUBLIC_BASE_URL?: string;
 }
 
 export default {
-  async fetch(request: Request, env: PluginEnv, ctx?: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, baseEnv: PluginEnv, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // Secret-authenticated host calls resolve their tenant; handlers then run
+    // against a tenant-scoped env, binding every CmsClient (and every KV token
+    // key) to the calling CMS only.
+    let env = baseEnv;
     const secretRequired = path.startsWith('/__plugin/hooks/')
       || path.startsWith('/__plugin/admin')
       || path === '/__plugin/edit';
     if (secretRequired) {
-      const forbidden = requirePluginSecret(request, env.PLUGIN_SECRET);
-      if (forbidden) return forbidden;
+      const tenant = await requireTenant(request, baseEnv);
+      if (tenant instanceof Response) return tenant;
+      env = tenantClientEnv(baseEnv, tenant);
     }
 
     if (path === '/__plugin/manifest') return Response.json(MANIFEST);
@@ -73,27 +81,42 @@ export default {
     }
 
     // ── Public: Eventbrite webhook callback ────────────────────────────────────
-    // /webhook/:connectionId/:token — token is HMAC(connectionId, PLUGIN_SECRET).
+    // /webhook/:connectionId/:token — token is HMAC(connectionId, tenant signKey).
+    // `?t=<ref>` picks the tenant whose key verifies the token (and whose CMS
+    // receives the sync); URLs minted before the multi-tenant upgrade have no
+    // ref and resolve while exactly one tenant is configured.
     const webhookMatch = path.match(/^\/webhook\/(\d+)\/([0-9a-f]+)$/);
-    if (webhookMatch) return handleWebhook(request, env, ctx, Number(webhookMatch[1]), webhookMatch[2]);
+    if (webhookMatch) {
+      const ref = url.searchParams.get('t') ?? '';
+      const tenant = ref ? await tenantByRef(baseEnv, ref) : await soleTenant(baseEnv);
+      if (!tenant) return new Response('bad token', { status: 403 });
+      return handleWebhook(request, tenantClientEnv(baseEnv, tenant), ctx, Number(webhookMatch[1]), webhookMatch[2]);
+    }
 
     return new Response('not found', { status: 404 });
   },
 
   async scheduled(_controller: ScheduledController, env: PluginEnv, ctx: ExecutionContext): Promise<void> {
-    if (!env.CMS_URL || !env.PLUGIN_SECRET || !env.EB_TOKENS) return;
-    const cms = new CmsClient(env);
-    ctx.waitUntil(
-      (async () => {
-        const connections = await listConnections(cms);
-        await syncAllConnections(
-          cms,
-          (token) => new EventbriteClient(token),
-          (connectionId) => getToken(env, connectionId),
-          connections,
-        );
-      })().catch((error) => console.error('[eventbrite] scheduled sync failed', error)),
-    );
+    if (!env.EB_TOKENS) return;
+    ctx.waitUntil((async () => {
+      for (const tenant of await allTenants(env)) {
+        if (!tenant.cmsUrl) continue;
+        const tenantEnv = tenantClientEnv(env, tenant);
+        try {
+          // One tenant's failure must not starve the others' 15-min sync.
+          const cms = new CmsClient(tenantEnv);
+          const connections = await listConnections(cms);
+          await syncAllConnections(
+            cms,
+            (token) => new EventbriteClient(token),
+            (connectionId) => getToken(tenantEnv, connectionId),
+            connections,
+          );
+        } catch (error) {
+          console.error(`[eventbrite] scheduled sync failed for tenant ${tenant.id}`, error);
+        }
+      }
+    })());
   },
 };
 
@@ -105,8 +128,9 @@ async function handleWebhook(
   token: string,
 ): Promise<Response> {
   if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
-  if (!env.PLUGIN_SECRET) return new Response('server misconfigured', { status: 500 });
-  if (!(await verifyWebhookPathToken(env.PLUGIN_SECRET, connectionId, token))) {
+  const signKey = env.SIGN_KEY || env.PLUGIN_SECRET;
+  if (!signKey) return new Response('server misconfigured', { status: 500 });
+  if (!(await verifyWebhookPathToken(signKey, connectionId, token))) {
     return new Response('bad token', { status: 403 });
   }
 

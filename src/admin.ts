@@ -267,11 +267,12 @@ async function connect(request: Request, env: AdminEnv, cms: CmsClient, ctx: Exe
 
 /** Registers (or notes the absence of) the Eventbrite webhook. Returns a flash suffix. */
 async function registerWebhook(env: AdminEnv, cms: CmsClient, eb: EventbriteClient, connId: number, orgId: string): Promise<string> {
-  if (!env.PUBLIC_BASE_URL || !env.PLUGIN_SECRET) {
+  const signKey = env.SIGN_KEY || env.PLUGIN_SECRET;
+  if (!env.PUBLIC_BASE_URL || !signKey) {
     return ' Set PUBLIC_BASE_URL to enable real-time webhooks (polling still syncs every 15 min).';
   }
   try {
-    const endpoint = await webhookEndpointUrl(env.PLUGIN_SECRET, env.PUBLIC_BASE_URL, connId);
+    const endpoint = await webhookEndpointUrl(signKey, env.PUBLIC_BASE_URL, connId, env.CMS_TENANT_REF ?? '');
     const webhook = await eb.createWebhook(endpoint, WEBHOOK_ACTIONS, orgId);
     await updateConnection(cms, connId, { webhook_id: webhook.id });
     return ' Real-time webhook registered.';
