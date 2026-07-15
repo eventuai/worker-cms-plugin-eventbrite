@@ -17,7 +17,7 @@ binding = "CF_VERSION_METADATA"
 [vars]
 # Base URL of the CMS Worker — where this plugin reaches the Plugin API
 # ({CMS_URL}/__cms/*, page read/write) to read/create event, guest list and guest pages.
-CMS_URL = "https://cms.eventuai.com"
+# CMS_URL = "https://cms.eventuai.com"
 # Public origin of THIS plugin Worker. Used to build the Eventbrite webhook
 # endpoint URL (Eventbrite calls it back). Must be reachable from the internet.
 # PUBLIC_BASE_URL = "https://eventbrite.eventuai.com"
@@ -31,9 +31,9 @@ CMS_URL = "https://cms.eventuai.com"
 # Per-connection Eventbrite private OAuth token store (keyed by connection page
 # id; multi-tenant keys are prefixed with the tenant ref). Tokens are secrets,
 # so they live here rather than in a CMS page.
-[[kv_namespaces]]
-binding = "EB_TOKENS"
-id = "<kv-id>"
+#[[kv_namespaces]]
+#binding = "EB_TOKENS"
+#id = "<kv-id>"
 
 # ── Multi-tenant mode (several CMS hosts → this one plugin) ────────────────────
 # One record per connected CMS. `signKey` signs the public webhook path tokens
@@ -48,5 +48,5 @@ id = "e21f44dbb7b74b18b1a3b7128ab57133"
 
 # Backstop poll — reconcile mapped events on a cron tick in case a webhook was
 # missed. Kept light (changed_since + continuation, only mapped events).
-[triggers]
-crons = ["*/15 * * * *"]
+#[triggers]
+#crons = ["*/15 * * * *"]
