@@ -1,7 +1,7 @@
 name = "worker-cms-plugin-eventbrite"
 main = "src/index.ts"
 compatibility_date = "2024-09-23"
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
 # Admin view templates (LiquidJS + JSON templates, mirroring the CMS). The Worker
 # runs first for every request and reads these internally via the VIEWS binding,
@@ -44,7 +44,7 @@ id = "<kv-id>"
 #     '{"secret":"<32-byte hex>","signKey":"<32-byte hex>"}'
 [[kv_namespaces]]
 binding = "TENANTS"
-id = "e0622ba26a49441b84c7844d5203664c"
+id = "e21f44dbb7b74b18b1a3b7128ab57133"
 
 # Backstop poll — reconcile mapped events on a cron tick in case a webhook was
 # missed. Kept light (changed_since + continuation, only mapped events).
