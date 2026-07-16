@@ -1,17 +1,17 @@
 <div class="flex items-center justify-between gap-4 mb-4">
   <div>
-    <a class="inline-block text-xs text-gray-500 mb-1 hover:text-indigo-700" href="{{ backHref | escape }}">← {{ orgName | escape }}</a>
+    <a class="inline-block text-xs text-gray-500 mb-1 hover:text-indigo-700" href="{{ backHref }}">← {{ orgName }}</a>
     <h1 class="text-2xl font-bold text-gray-900">Settings</h1>
-    <p class="mt-1 text-sm text-gray-500">Organization ID {{ orgId | escape }} · token {% if hasToken %}stored{% else %}<span class="text-red-600">missing</span>{% endif %} · webhook {% if hasWebhook %}live{% else %}not registered{% endif %}</p>
+    <p class="mt-1 text-sm text-gray-500">Organization ID {{ orgId }} · token {% if hasToken %}stored{% else %}<span class="text-red-600">missing</span>{% endif %} · webhook {% if hasWebhook %}live{% else %}not registered{% endif %}</p>
   </div>
 </div>
 
-{% if flash != blank %}<div class="mb-4 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">{{ flash | escape }}</div>{% endif %}
+{% if flash != blank %}<div class="mb-4 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">{{ flash }}</div>{% endif %}
 
 <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 max-w-2xl mb-6">
   <h2 class="text-lg font-semibold text-gray-900 mb-1">Update token</h2>
   <p class="text-sm text-gray-500 mb-4">Replace the stored Eventbrite private token (leave blank to keep the current one).</p>
-  <form method="post" action="{{ action | escape }}">
+  <form method="post" action="{{ action }}">
     <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1" for="token">Private token</label>
     <input class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm mb-4" type="password" id="token" name="token" autocomplete="off" placeholder="leave blank to keep current">
     <div class="flex items-center gap-2">
@@ -25,7 +25,7 @@
 <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 max-w-2xl">
   <h2 class="text-lg font-semibold text-gray-900 mb-1">Disconnect</h2>
   <p class="text-sm text-gray-500 mb-4">Removes the stored token and deletes the Eventbrite webhook. Imported events and guests are kept.</p>
-  <form method="post" action="{{ backHref | escape }}/disconnect" data-confirm="Disconnect this Eventbrite account?">
+  <form method="post" action="{{ backHref }}/disconnect" data-confirm="Disconnect this Eventbrite account?">
     <button class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-transparent bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-700" type="submit">Disconnect</button>
   </form>
 </div>

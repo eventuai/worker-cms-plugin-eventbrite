@@ -1,20 +1,20 @@
 <div class="flex items-center justify-between gap-4 mb-4">
   <div>
-    <a class="inline-block text-xs text-gray-500 mb-1 hover:text-indigo-700" href="{{ backHref | escape }}">← Eventbrite</a>
-    <h1 class="text-2xl font-bold text-gray-900">{{ orgName | escape }}</h1>
-    <p class="mt-1 text-sm text-gray-500">Last sync: {{ syncedAt | escape }}{% if hasWebhook %} · webhook live{% else %} · poll only{% endif %}</p>
+    <a class="inline-block text-xs text-gray-500 mb-1 hover:text-indigo-700" href="{{ backHref }}">← Eventbrite</a>
+    <h1 class="text-2xl font-bold text-gray-900">{{ orgName }}</h1>
+    <p class="mt-1 text-sm text-gray-500">Last sync: {{ syncedAt }}{% if hasWebhook %} · webhook live{% else %} · poll only{% endif %}</p>
   </div>
   <div class="flex items-center gap-2">
-    <a class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50" href="{{ divergenceHref | escape }}">Local-only check-ins</a>
+    <a class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50" href="{{ divergenceHref }}">Local-only check-ins</a>
     {% if canManage %}
-    <a class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50" href="{{ settingsHref | escape }}">Settings</a>
-    <form method="post" action="{{ syncAllAction | escape }}" class="inline"><button class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-transparent bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700" type="submit">Sync all</button></form>
+    <a class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50" href="{{ settingsHref }}">Settings</a>
+    <form method="post" action="{{ syncAllAction }}" class="inline"><button class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-transparent bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700" type="submit">Sync all</button></form>
     {% endif %}
   </div>
 </div>
 
-{% if flash != blank %}<div class="mb-4 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">{{ flash | escape }}</div>{% endif %}
-{% if apiError != blank %}<div class="mb-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">Eventbrite: {{ apiError | escape }}</div>{% endif %}
+{% if flash != blank %}<div class="mb-4 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">{{ flash }}</div>{% endif %}
+{% if apiError != blank %}<div class="mb-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">Eventbrite: {{ apiError }}</div>{% endif %}
 
 <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
   <table class="w-full min-w-[560px] text-left">
@@ -28,13 +28,13 @@
       {% for event in events %}
       <tr>
         <td class="px-6 py-3 text-sm text-gray-700">
-          {{ event.name | escape }}
-          {% if event.mapped %}<a class="ml-2 text-xs text-indigo-600 hover:text-indigo-800" href="{{ event.cmsEventHref | escape }}">open in Events →</a>{% endif %}
+          {{ event.name }}
+          {% if event.mapped %}<a class="ml-2 text-xs text-indigo-600 hover:text-indigo-800" href="{{ event.cmsEventHref }}">open in Events →</a>{% endif %}
         </td>
-        <td class="px-6 py-3 text-sm text-gray-700">{{ event.start | escape }}</td>
-        <td class="px-6 py-3 text-sm text-gray-700"><span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">{{ event.status | escape }}</span></td>
+        <td class="px-6 py-3 text-sm text-gray-700">{{ event.start }}</td>
+        <td class="px-6 py-3 text-sm text-gray-700"><span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">{{ event.status }}</span></td>
         <td class="px-6 py-3 text-right text-sm">
-          {% if canManage %}<form method="post" action="{{ event.syncAction | escape }}" class="inline"><button class="border-0 bg-transparent p-0 text-sm font-semibold text-indigo-600 cursor-pointer hover:text-indigo-800" type="submit">{% if event.mapped %}Sync{% else %}Import{% endif %}</button></form>{% endif %}
+          {% if canManage %}<form method="post" action="{{ event.syncAction }}" class="inline"><button class="border-0 bg-transparent p-0 text-sm font-semibold text-indigo-600 cursor-pointer hover:text-indigo-800" type="submit">{% if event.mapped %}Sync{% else %}Import{% endif %}</button></form>{% endif %}
         </td>
       </tr>
       {% else %}
