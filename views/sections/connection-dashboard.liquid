@@ -13,7 +13,7 @@
   </div>
 </div>
 
-{% if flash != blank %}<div class="mb-4 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">{{ flash }}</div>{% endif %}
+{% if flash != blank %}<div class="mb-4 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700">{{ flash | t }}</div>{% endif %}
 {% if apiError != blank %}<div class="mb-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">Eventbrite: {{ apiError }}</div>{% endif %}
 
 <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
