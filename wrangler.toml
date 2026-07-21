@@ -42,10 +42,9 @@ id = "<kv-id>"
 # registry later requires reconnecting its Eventbrite accounts:
 #   wrangler kv key put --binding TENANTS "tenant:https://cms1.example.com" \
 #     '{"secret":"<32-byte hex>","signKey":"<32-byte hex>"}'
-# [[kv_namespaces]]
-# binding = "TENANTS"
-# id = "REPLACE_WITH_ID_FROM_npm_run_kv_setup"
-# preview_id = "REPLACE_WITH_ID_FROM_npm_run_kv_setup_preview"
+[[kv_namespaces]]
+binding = "TENANTS"
+id = "e0622ba26a49441b84c7844d5203664c"
 
 # Backstop poll — reconcile mapped events on a cron tick in case a webhook was
 # missed. Kept light (changed_since + continuation, only mapped events).
