@@ -2,6 +2,7 @@
   "id": "eventbrite",
   "name": "Eventbrite",
   "version": "0.1.0",
+  "autoTenant": true,
   "nav": [
     { "label": "Eventbrite", "href": "eventbrite", "roles": ["admin", "editor"] }
   ],
