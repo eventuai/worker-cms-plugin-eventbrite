@@ -8,7 +8,16 @@
 // are surfaced for reconciliation instead (see admin.ts divergence report).
 // ============================================================
 
-import { allTenants, requireTenant, serveViewAsset, soleTenant, tenantByRef, tenantClientEnv } from '@lionrockjs/worker-cms-plugin';
+import {
+  allTenants,
+  handleTenantEnroll,
+  handleTenantRevoke,
+  requireTenant,
+  serveViewAsset,
+  soleTenant,
+  tenantByRef,
+  tenantClientEnv,
+} from '@lionrockjs/worker-cms-plugin';
 import { CmsClient, CmsNotConfiguredError } from './cms';
 import { adminView } from './templates/views';
 import { ADMIN_BASE, handleAdmin, type AdminEnv } from './admin';
@@ -39,6 +48,13 @@ export default {
   async fetch(request: Request, baseEnv: PluginEnv, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    if (path === '/__plugin/tenants/enroll') {
+      return handleTenantEnroll(request, baseEnv, { pluginId: MANIFEST.id });
+    }
+    if (path === '/__plugin/tenants/revoke') {
+      return handleTenantRevoke(request, baseEnv);
+    }
 
     // Secret-authenticated host calls resolve their tenant; handlers then run
     // against a tenant-scoped env, binding every CmsClient (and every KV token

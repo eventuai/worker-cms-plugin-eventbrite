@@ -12,7 +12,7 @@
     "kv:setup:preview": "cms-plugin-kv-setup --preview"
   },
   "dependencies": {
-    "@lionrockjs/worker-cms-plugin": "0.3.2",
+    "@lionrockjs/worker-cms-plugin": "0.3.7",
     "liquidjs": "^10.27.2"
   },
   "devDependencies": {

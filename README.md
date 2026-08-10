@@ -74,14 +74,10 @@ Eventbrite  ──webhook──▶  this Worker  ──Plugin API write──▶
    - `PUBLIC_BASE_URL` — public origin of *this* Worker, so Eventbrite can call
      the webhook back. Optional: without it, real-time webhooks are skipped and
      only the 15-minute poll syncs.
-3. **Host wiring** — in `cms/wrangler.toml`:
-   ```toml
-   [[services]]
-   binding = "PLUGIN_EVENTBRITE"
-   service = "worker-cms-plugin-eventbrite"
-   ```
-   and add `PLUGIN_EVENTBRITE` to the `PLUGINS` var. Register the plugin in the
-   CMS admin and set its shared secret, then approve the page-type access above.
+3. **Host registration** — register the deployed HTTPS Worker URL under
+   **Admin → Plugins → Register plugin**, set this plugin's dedicated shared
+   secret, and approve the page-type access above. The manifest is `trusted-ui`
+   + `autoTenant`; Connect enrolls the Worker into its `TENANTS` KV record.
 4. **Deploy**: `npm run deploy`.
 5. In the CMS admin, open **Eventbrite**, paste a private token
    (Eventbrite → Account Settings → Developer → API Keys → your private token),
