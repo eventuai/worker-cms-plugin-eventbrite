@@ -1,0 +1,36 @@
+# Self-hosted config: run this plugin on the same server as a self-hosted CMS
+# on plain workerd (`npm run selfhost:build`, then `npm run selfhost`). See
+# README "Self-host next to the CMS". Never `wrangler deploy` this file.
+#
+# Differs from wrangler.toml only where self-hosting differs from Cloudflare:
+#   - no CMS_URL var: tenants come from TENANTS records (see README).
+name = "worker-cms-plugin-eventbrite"
+main = "src/index.ts"
+compatibility_date = "2026-07-14"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+
+[assets]
+directory = "./views"
+binding = "VIEWS"
+run_worker_first = true
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+# Stored on disk in .wrangler/state/v3. Keep these ids so local KV keys stay stable.
+[[kv_namespaces]]
+binding = "EB_TOKENS"
+id = "eb-tokens-local"
+
+[[kv_namespaces]]
+binding = "TENANTS"
+id = "e0622ba26a49441b84c7844d5203664c"
+
+# Backstop poll. Set CRON_SECONDS=900 for scripts/workerd.sh to fire it.
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+# Only the listed CMS origin(s) may enroll through Admin → Plugins → Connect.
+# TENANT_ENROLL_ORIGINS = "https://cms.example.com"
+# PUBLIC_BASE_URL = "https://eventbrite.example.com"

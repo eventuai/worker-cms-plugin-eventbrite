@@ -20,7 +20,7 @@ import {
 } from '@lionrockjs/worker-cms-plugin';
 import { CmsClient, CmsNotConfiguredError } from './cms';
 import { adminView } from './templates/views';
-import { ADMIN_BASE, handleAdmin, type AdminEnv } from './admin';
+import { handleAdmin, type AdminEnv } from './admin';
 import { cmsUserId } from './permissions';
 import { EventbriteClient } from './eventbrite';
 import {
@@ -175,4 +175,4 @@ async function handleWebhook(
   return new Response('ok');
 }
 
-export { ADMIN_BASE };
+
