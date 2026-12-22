@@ -52,7 +52,8 @@ export class CmsClient extends BaseCmsClient {
       cmsUrl: env.CMS_URL,
       pluginSecret: env.PLUGIN_SECRET,
       pluginId: PLUGIN_ID,
-      fetcher: (input, init) => globalThis.fetch(input, this.withActingUser(init)),
+      // Every call carries the plugin secret, so a redirect is never followed.
+      fetcher: (input, init) => globalThis.fetch(input, { ...this.withActingUser(init), redirect: 'manual' }),
     });
   }
 
