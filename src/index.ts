@@ -21,7 +21,7 @@ import {
 import { CmsClient, CmsNotConfiguredError } from './cms';
 import { adminView } from './templates/views';
 import { handleAdmin, type AdminEnv } from './admin';
-import { cmsUserId } from './permissions';
+import { cmsUserId, cmsUserProof } from './permissions';
 import { EventbriteClient } from './eventbrite';
 import {
   getConnection,
@@ -86,7 +86,8 @@ export default {
       const segments = rest.split('/').filter(Boolean);
       let cms: CmsClient;
       try {
-        cms = new CmsClient(env).actAs(cmsUserId(request));
+        const { token, canRevealPii } = cmsUserProof(request);
+        cms = new CmsClient(env).actAs(cmsUserId(request), token, canRevealPii);
       } catch (error) {
         if (error instanceof CmsNotConfiguredError) {
           return adminView(env.VIEWS, 'Error', 'error', { heading: 'Eventbrite', message: error.message });

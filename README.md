@@ -59,6 +59,10 @@ Eventbrite  ──webhook──▶  this Worker  ──Plugin API write──▶
   and `guest`** in the CMS admin (Plugins → this plugin → page-type approvals),
   the same mechanism the events plugin uses for `contact`. Without approval every
   write returns `403 forbidden_page_type`.
+- Approve **See real names and contact details** for `guest` too (`reveal:guest`),
+  and give whoever reads the check-in report the `pii:reveal` permission. Without
+  them the report shows guests as `***`. Syncing works either way: names and emails
+  come from Eventbrite.
 
 ## Setup
 

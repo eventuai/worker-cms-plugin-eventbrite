@@ -11,6 +11,7 @@
     { "value": "eventbrite:view", "label": "Eventbrite: view connections and sync status" },
     { "value": "eventbrite:manage", "label": "Eventbrite: connect accounts, import and sync attendees" }
   ],
+  "capabilities": ["reveal:guest"],
   "contentTypes": {
     "writeTypes": ["event", "mail_list", "guest"],
     "readTypes": ["event", "mail_list", "guest"],

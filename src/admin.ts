@@ -222,6 +222,8 @@ async function divergenceReport(env: AdminEnv, cms: CmsClient, connId: number, u
     flash: url.searchParams.get('flash') ?? '',
     orgName: connection.orgName,
     backHref: `${ADMIN_BASE}/${connId}`,
+    // Hidden in full, although this user may see personal data: the plugin still needs its approval.
+    needsRevealApproval: rows.some((row) => row.name === '***'),
     rows,
     total: rows.length,
   }, jsonOnly);

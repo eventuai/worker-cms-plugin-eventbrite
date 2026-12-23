@@ -20,6 +20,16 @@ export function cmsUserId(request: Request): string | null {
   }
 }
 
+/** The host's signed proof of who is signed in, and whether they may see personal data (`pii:reveal`). */
+export function cmsUserProof(request: Request): { token: string | null; canRevealPii: boolean } {
+  try {
+    const user = JSON.parse(request.headers.get('x-cms-user') ?? 'null') as { acting_token?: unknown; pii_reveal?: unknown } | null;
+    return { token: typeof user?.acting_token === 'string' ? user.acting_token : null, canRevealPii: user?.pii_reveal === true };
+  } catch {
+    return { token: null, canRevealPii: false };
+  }
+}
+
 export function eventbriteAccessForRequest(request: Request): EventbriteAccess {
   const raw = request.headers.get('x-cms-user');
   // Direct secret-authenticated calls (tests, local tooling) predate x-cms-user

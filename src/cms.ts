@@ -46,6 +46,9 @@ export {
  */
 export class CmsClient extends BaseCmsClient {
   private actingUserId: string | null = null;
+  private actingUserToken: string | null = null;
+  /** Only the check-in report shows guests, and only to someone who may see them. */
+  private canRevealPii = false;
 
   constructor(env: CmsClientEnv) {
     super({
@@ -57,8 +60,11 @@ export class CmsClient extends BaseCmsClient {
     });
   }
 
-  actAs(userId: string | number | null | undefined): this {
+  /** `token` is the host's proof of who the user is; `canRevealPii` whether they may see personal data. */
+  actAs(userId: string | number | null | undefined, token: string | null = null, canRevealPii = false): this {
     this.actingUserId = userId === null || userId === undefined || userId === '' ? null : String(userId);
+    this.actingUserToken = this.actingUserId === null ? null : token;
+    this.canRevealPii = canRevealPii;
     return this;
   }
 
@@ -67,9 +73,11 @@ export class CmsClient extends BaseCmsClient {
   }
 
   private withActingUser(init?: RequestInit): RequestInit {
-    if (!this.actingUserId) return init ?? {};
     const headers = new Headers(init?.headers);
-    headers.set('x-acting-user-id', this.actingUserId);
+    if (this.actingUserId) headers.set('x-acting-user-id', this.actingUserId);
+    if (this.actingUserToken) headers.set('x-acting-user-token', this.actingUserToken);
+    // Syncing never reads a guest's name or address: those come from Eventbrite.
+    if (!this.canRevealPii) headers.set('x-mask-style', 'partial');
     return { ...init, headers: Object.fromEntries(headers.entries()) };
   }
 }
