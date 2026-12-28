@@ -95,6 +95,7 @@ function cmsStore() {
       return json({ page });
     }
     if (byId && method === 'DELETE') { pages.delete(Number(byId[1])); return json({ ok: true }); }
+    if (path.endsWith('/protocol')) return json({ error: 'not_found' }, 404);
     return json({ error: `unhandled ${method} ${path}` }, 500);
   }
 

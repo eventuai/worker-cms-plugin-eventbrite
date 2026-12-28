@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "trustLevel": "trusted-ui",
   "autoTenant": true,
+  "uuids": true,
   "nav": [
     { "label": "Eventbrite", "href": "eventbrite", "roles": ["admin", "editor"] }
   ],

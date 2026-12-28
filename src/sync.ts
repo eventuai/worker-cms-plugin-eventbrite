@@ -14,7 +14,7 @@
 
 import { checkins, listAllByLect, listGuestsOfList, pointer, type CmsClient, type CmsPage, type CmsPageInput } from './cms';
 import type { EbAttendee, EbEvent, EventbriteClient } from './eventbrite';
-import { refersTo } from './page-ref';
+import { nameOf, refersTo } from './page-ref';
 import { getConnection, type Connection } from './connection';
 
 const EB_CHECKIN_MESSAGE = 'checked in via Eventbrite';
@@ -85,7 +85,7 @@ export async function ensureAttendeeList(cms: CmsClient, eventPage: CmsPage, ebE
       eventbrite_event_id: ebEventId,
       source: 'eventbrite',
       allow_checkin: 'yes',
-      _pointers: { event: String(eventPage.id) },
+      _pointers: { event: await cms.refOf(eventPage.id) },
     },
   });
 }
@@ -149,7 +149,7 @@ function attendeeScalars(att: EbAttendee): AttendeeScalars {
 }
 
 /** Full guest lect for a NEW guest imported from Eventbrite. */
-function attendeeToCreateInput(att: EbAttendee, eventId: number, listId: number): CmsPageInput {
+function attendeeToCreateInput(att: EbAttendee, event: CmsPage, list: CmsPage, uuids: boolean): CmsPageInput {
   const s = attendeeScalars(att);
   const checkedIn = attendeeCheckedIn(att);
   const lect: Record<string, unknown> = {
@@ -171,10 +171,10 @@ function attendeeToCreateInput(att: EbAttendee, eventId: number, listId: number)
     eventbrite_changed: attendeeChangeStamp(att),
     eventbrite_checked_in: checkedIn ? 'yes' : '',
     checkin_divergent: '',
-    _pointers: { event: String(eventId), mail_list: String(listId) },
+    _pointers: { event: nameOf(event, uuids), mail_list: nameOf(list, uuids) },
   };
   if (checkedIn) lect.checkin = [ebCheckinEntry(att)];
-  return { page_type: 'guest', page_id: listId, name: s.name, lect };
+  return { page_type: 'guest', page_id: list.id, name: s.name, lect };
 }
 
 // ── Guest upsert ─────────────────────────────────────────────────────────────────
@@ -263,6 +263,7 @@ export async function syncEvent(
     if (id) byAttendeeId.set(id, guest);
   }
 
+  const uuids = await cms.takesUuids();
   const toCreate: CmsPageInput[] = [];
   for (const att of attendees) {
     const existing = byAttendeeId.get(att.id);
@@ -273,7 +274,7 @@ export async function syncEvent(
       if (outcome.checkedInImported) summary.checkedInImported += 1;
       if (outcome.localOnly) summary.localOnlyCheckins += 1;
     } else {
-      toCreate.push(attendeeToCreateInput(att, eventPage.id, list.id));
+      toCreate.push(attendeeToCreateInput(att, eventPage, list, uuids));
       if (attendeeCheckedIn(att)) summary.checkedInImported += 1;
     }
   }
@@ -307,7 +308,8 @@ export async function applyAttendee(
     const outcome = await updateGuestFromAttendee(cms, existing, att);
     return outcome.action === 'update' ? 'updated' : 'skipped';
   }
-  await cms.create(attendeeToCreateInput(att, eventPage.id, list.id));
+  const uuids = await cms.takesUuids();
+  await cms.create(attendeeToCreateInput(att, eventPage, list, uuids));
   return 'created';
 }
 

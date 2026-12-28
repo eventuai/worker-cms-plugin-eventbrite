@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CmsClient } from '../src/cms';
 import worker from '../src/index';
-import { ensureAttendeeList } from '../src/sync';
+import { applyAttendee, ensureAttendeeList, syncEvent } from '../src/sync';
 import { cmsDouble, FORMS, page, uuidOf } from './cms-double';
 
 const VIEWS = { fetch: async (input: RequestInfo | URL) => {
@@ -44,4 +44,21 @@ describe.each(FORMS)('pages named by %s', (_name, ref) => {
 it('says so when a connection is unknown', async () => {
   setup(String);
   expect((await data(uuidOf(99))).message).toBe('Unknown connection.');
+});
+
+it.each([
+  ['uuids on a CMS with uuids', 'https://uuids.test', () => Response.json({ version: 1, modules: ['pages', 'uuids'] }), uuidOf],
+  ['ids on an old CMS', 'https://old.test', () => new Response('', { status: 404 }), String],
+])('writes %s', async (_name, CMS_URL, protocol, ref) => {
+  const cms = cmsDouble([page(3, 'eb_connection'), page(7, 'event', { eventbrite_event_id: 'e1', eventbrite_org_id: 'o1' })], (url) => url.pathname.endsWith('/protocol') ? protocol() : undefined);
+  const attendee = (id: string) => ({ id, event_id: 'e1', profile: { first_name: 'Ada', email: `${id}@example.com` } });
+  const eventbrite = { getEvent: async () => ({ id: 'e1', name: { text: 'Launch' } }), listAttendees: async () => [attendee('a1')] };
+  const connection = { id: 3, orgId: 'o1' };
+  const client = new CmsClient({ ...env, CMS_URL });
+  await syncEvent(client, eventbrite as never, connection as never, 'e1');
+  await applyAttendee(client, eventbrite as never, connection as never, attendee('a2') as never);
+  const made = cms.writes.filter(({ method }) => method === 'POST').flatMap(({ body }) => body.pages ?? [body]);
+  const guest = { event: ref(7), mail_list: ref(9000) };
+  expect(made.map(({ lect }: any) => lect._pointers)).toEqual([{ event: ref(7) }, guest, guest]);
+  expect(made.slice(1).map((input: any) => input.page_id)).toEqual([9000, 9000]);
 });
