@@ -25,7 +25,8 @@ import {
   type ConnectionEnv,
 } from './connection';
 import { syncEvent } from './sync';
-import { listGuestsOfList } from './cms';
+import { listGuestsOfList, pointer } from './cms';
+import { refersTo } from './page-ref';
 import { WEBHOOK_ACTIONS } from './webhook';
 import { eventbriteAccessForRequest, forbidden, type EventbriteAccess } from './permissions';
 
@@ -85,8 +86,8 @@ export async function handleAdmin(
       return await connect(request, env, cms, ctx);
     }
 
-    const connId = Number(first);
-    if (!Number.isFinite(connId) || connId <= 0) return await errorPanel(env, 'Unknown connection.', jsonOnly);
+    const connId = await cms.idOf(first);
+    if (!connId) return await errorPanel(env, 'Unknown connection.', jsonOnly);
     const connection = await getConnection(cms, connId);
     if (!connection) return await errorPanel(env, 'Connection not found.', jsonOnly);
 
@@ -203,7 +204,7 @@ async function divergenceReport(env: AdminEnv, cms: CmsClient, connId: number, u
 
   const rows: Array<{ event: string; name: string; email: string; href: string }> = [];
   for (const event of orgEvents) {
-    const eventLists = lists.filter((list) => String((list.lect._pointers as Record<string, unknown> | undefined)?.event ?? '') === String(event.id));
+    const eventLists = lists.filter((list) => refersTo(pointer(list.lect, 'event'), event));
     for (const list of eventLists) {
       const guests = await listGuestsOfList(cms, list.id);
       for (const guest of guests) {

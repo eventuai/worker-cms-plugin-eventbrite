@@ -12,8 +12,9 @@
 // `checkin_divergent: 'local_only'` (the Eventbrite API cannot accept a write-back).
 // ============================================================
 
-import { checkins, listAllByLect, listGuestsOfList, type CmsClient, type CmsPage, type CmsPageInput } from './cms';
+import { checkins, listAllByLect, listGuestsOfList, pointer, type CmsClient, type CmsPage, type CmsPageInput } from './cms';
 import type { EbAttendee, EbEvent, EventbriteClient } from './eventbrite';
+import { refersTo } from './page-ref';
 import { getConnection, type Connection } from './connection';
 
 const EB_CHECKIN_MESSAGE = 'checked in via Eventbrite';
@@ -73,7 +74,7 @@ export async function findEventByEbId(cms: CmsClient, ebEventId: string): Promis
 /** Attendee list (mail_list) for an Eventbrite event, matched by lect.eventbrite_event_id, created if absent. */
 export async function ensureAttendeeList(cms: CmsClient, eventPage: CmsPage, ebEventId: string): Promise<CmsPage> {
   const lists = await listAllByLect(cms, 'mail_list', (lect) => String(lect.eventbrite_event_id ?? '') === ebEventId);
-  const owned = lists.find((list) => String((list.lect._pointers as Record<string, unknown> | undefined)?.event ?? '') === String(eventPage.id));
+  const owned = lists.find((list) => refersTo(pointer(list.lect, 'event'), eventPage));
   if (owned) return owned;
   return cms.create({
     page_type: 'mail_list',

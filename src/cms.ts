@@ -10,7 +10,6 @@
 // ============================================================
 
 import {
-  CmsClient as BaseCmsClient,
   attr,
   compareByWeightThenName,
   items,
@@ -22,6 +21,7 @@ import {
   CmsApiError,
   CmsNotConfiguredError,
 } from '@lionrockjs/worker-cms-plugin';
+import { PageRefClient } from './page-ref';
 
 /** Manifest id — must equal MANIFEST.id and the CMS-registered plugin id. */
 export const PLUGIN_ID = 'eventbrite';
@@ -44,7 +44,7 @@ export {
  * host charges credit costs to the signed-in admin. Mirrors the wrapper in
  * cms-plugin-events/src/cms.ts.
  */
-export class CmsClient extends BaseCmsClient {
+export class CmsClient extends PageRefClient {
   private actingUserId: string | null = null;
   private actingUserToken: string | null = null;
   /** Only the check-in report shows guests, and only to someone who may see them. */
