@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import worker from '../src/index';
+import worker from './signed-worker';
 import { CmsClient, checkins, type CmsPage } from '../src/cms';
 import { EventbriteClient } from '../src/eventbrite';
 import { syncEvent, updateGuestFromAttendee } from '../src/sync';

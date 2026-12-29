@@ -44,7 +44,7 @@ Eventbrite  ──webhook──▶  this Worker  ──Plugin API write──▶
 ```
 
 - Host proxies `/admin/plugins/eventbrite/<rest>` → this Worker's
-  `/__plugin/admin/<rest>` (with `x-plugin-secret` + `x-cms-user`).
+  `/__plugin/admin/<rest>` (with `x-cms-signature` + `x-cms-user`).
 - This Worker reads/writes pages via the host Plugin API at `{CMS_URL}/__cms/*`.
 - Eventbrite attendee → `guest` lect carries `eventbrite_attendee_id` (the
   idempotency key), `eventbrite_order_id`, `eventbrite_barcode`,

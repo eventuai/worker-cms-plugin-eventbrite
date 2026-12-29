@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CmsClient } from '../src/cms';
-import worker from '../src/index';
+import worker from './signed-worker';
 import { applyAttendee, ensureAttendeeList, syncEvent } from '../src/sync';
 import { cmsDouble, FORMS, page, uuidOf } from './cms-double';
 

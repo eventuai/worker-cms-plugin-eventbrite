@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import worker from '../src/index';
+import worker from './signed-worker';
 import MANIFEST from '../src/manifest.json';
 
 const plugin = worker as unknown as { fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> };

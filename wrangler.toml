@@ -50,3 +50,11 @@ id = "e0622ba26a49441b84c7844d5203664c"
 # missed. Kept light (changed_since + continuation, only mapped events).
 [triggers]
 crons = ["*/15 * * * *"]
+
+[[durable_objects.bindings]]
+name = "CMS_REPLAY"
+class_name = "CmsReplay"
+
+[[migrations]]
+tag = "cms-replay-v1"
+new_sqlite_classes = ["CmsReplay"]

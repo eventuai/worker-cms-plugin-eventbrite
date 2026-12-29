@@ -177,3 +177,5 @@ async function handleWebhook(
 }
 
 
+
+export { CmsReplay } from '@lionrockjs/worker-cms-plugin';

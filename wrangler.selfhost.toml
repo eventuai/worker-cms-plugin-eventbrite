@@ -34,3 +34,11 @@ crons = ["*/15 * * * *"]
 # Only the listed CMS origin(s) may enroll through Admin → Plugins → Connect.
 # TENANT_ENROLL_ORIGINS = "https://cms.example.com"
 # PUBLIC_BASE_URL = "https://eventbrite.example.com"
+
+[[durable_objects.bindings]]
+name = "CMS_REPLAY"
+class_name = "CmsReplay"
+
+[[migrations]]
+tag = "cms-replay-v1"
+new_sqlite_classes = ["CmsReplay"]

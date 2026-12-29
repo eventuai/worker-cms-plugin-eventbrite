@@ -1,3 +1,4 @@
+import { signedCmsFetch } from '@lionrockjs/worker-cms-plugin';
 // ============================================================
 // Eventbrite plugin — CMS bridge.
 //
@@ -56,7 +57,7 @@ export class CmsClient extends PageRefClient {
       pluginSecret: env.PLUGIN_SECRET,
       pluginId: PLUGIN_ID,
       // Every call carries the plugin secret, so a redirect is never followed.
-      fetcher: (input, init) => globalThis.fetch(input, { ...this.withActingUser(init), redirect: 'manual' }),
+      fetcher: (input, init) => signedCmsFetch(env.PLUGIN_SECRET, input, { ...this.actingRequestInit(init), redirect: 'manual' }),
     });
   }
 
@@ -72,7 +73,7 @@ export class CmsClient extends PageRefClient {
     return this.actingUserId !== null;
   }
 
-  private withActingUser(init?: RequestInit): RequestInit {
+  private actingRequestInit(init?: RequestInit): RequestInit {
     const headers = new Headers(init?.headers);
     if (this.actingUserId) headers.set('x-acting-user-id', this.actingUserId);
     if (this.actingUserToken) headers.set('x-acting-user-token', this.actingUserToken);
