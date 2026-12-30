@@ -40,7 +40,12 @@ export async function jobToken(
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43,128}$/.test(token)) {
     throw new JobTokenError(`${name} is missing or malformed for ${tenant.id}, so this job did not run. Issue a service grant and store its token.`);
   }
-  if (!(await cms.getProtocol()).security?.capabilities?.includes(CONTROL)) {
+  const offer = await cms.getProtocol().catch(() => undefined);
+  const capabilities = offer?.security?.capabilities;
+  if (!Number.isSafeInteger(offer?.version) || offer?.security?.version !== 1 || !Array.isArray(capabilities)
+      || !capabilities.every(name => typeof name === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(name))
+      || new Set(capabilities).size !== capabilities.length
+      || !capabilities.includes(CONTROL)) {
     throw new JobTokenError(`${tenant.id} does not support service tokens, so this job did not run.`);
   }
   return token;
