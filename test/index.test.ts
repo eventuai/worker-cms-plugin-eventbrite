@@ -41,6 +41,15 @@ function kv(): FakeKV {
   } as unknown as FakeKV;
 }
 
+const SERVICE_TOKEN_SYNC = 'a'.repeat(43);
+
+function tenants(records: Record<string, unknown>): KVNamespace {
+  return {
+    get: async (key: string) => records[key] ?? null,
+    list: async () => ({ keys: Object.keys(records).map((name) => ({ name })), list_complete: true }),
+  } as unknown as KVNamespace;
+}
+
 /** Minimal in-memory Plugin API page store standing in for {CMS_URL}/__cms/*. */
 function cmsStore() {
   const pages = new Map<number, CmsPage>();
@@ -61,8 +70,11 @@ function cmsStore() {
     return page;
   }
 
-  async function handle(url: URL, method: string, body: any): Promise<Response> {
+  const calls: Array<{ call: string; token: string | null }> = [];
+
+  async function handle(url: URL, method: string, body: any, headers = new Headers()): Promise<Response> {
     const path = url.pathname;
+    calls.push({ call: `${method} ${path}`, token: headers.get('x-cms-service-token') });
     const byId = path.match(/^\/__cms\/pages\/(\d+)$/);
 
     if (path === '/__cms/pages' && method === 'GET') {
@@ -95,11 +107,11 @@ function cmsStore() {
       return json({ page });
     }
     if (byId && method === 'DELETE') { pages.delete(Number(byId[1])); return json({ ok: true }); }
-    if (path.endsWith('/protocol')) return json({ error: 'not_found' }, 404);
+    if (path.endsWith('/protocol')) return json({ version: 1, modules: [], security: { version: 1, capabilities: ['scoped-service-identity'] } });
     return json({ error: `unhandled ${method} ${path}` }, 500);
   }
 
-  return { pages, handle, create };
+  return { pages, handle, create, calls };
 }
 
 interface EbConfig {
@@ -145,7 +157,7 @@ function stubFetch(cms: ReturnType<typeof cmsStore>, eb: ReturnType<typeof ebSto
     const method = (init?.method ?? 'GET').toUpperCase();
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     if (url.hostname.includes('eventbriteapi.com')) return eb.handle(url, method);
-    if (url.pathname.startsWith('/__cms')) return cms.handle(url, method, body);
+    if (url.pathname.startsWith('/__cms')) return cms.handle(url, method, body, new Headers(init?.headers));
     throw new Error(`unexpected fetch ${href}`);
   });
 }
@@ -158,7 +170,7 @@ function guestPages(cms: ReturnType<typeof cmsStore>): CmsPage[] {
   return [...cms.pages.values()].filter((page) => page.page_type === 'guest');
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 
@@ -304,7 +316,7 @@ describe('webhook', () => {
     expect(response.status).toBe(403);
   });
 
-  it('fetches the referenced attendee and upserts a guest on a valid call', async () => {
+  async function checkIn(overrides: Record<string, unknown>) {
     const cms = cmsStore();
     const tokens = kv();
     const connId = setupConnection(cms, tokens);
@@ -319,13 +331,62 @@ describe('webhook', () => {
         method: 'POST',
         body: JSON.stringify({ api_url: 'https://www.eventbriteapi.com/v3/events/e1/attendees/a1/', config: { action: 'attendee.checked_in' } }),
       }),
-      env({ CMS_URL: 'https://cms.test', PLUGIN_SECRET: 's', EB_TOKENS: tokens }),
+      env({ CMS_URL: 'https://cms.test', PLUGIN_SECRET: 's', EB_TOKENS: tokens, ...overrides }),
     );
+    return { cms, response };
+  }
 
+  it('fetches the referenced attendee and upserts a guest on a valid call', async () => {
+    const { cms, response } = await checkIn({ SERVICE_TOKEN_SYNC });
     expect(response.status).toBe(200);
     const guests = guestPages(cms);
     expect(guests).toHaveLength(1);
     expect((guests[0].lect as any).eventbrite_attendee_id).toBe('a1');
     expect(checkins(guests[0].lect)).toHaveLength(1);
+    // The CMS refuses the token on a plain read, and any write without it.
+    expect(cms.calls.filter(({ call }) => !call.startsWith('GET')).length).toBeGreaterThan(0);
+    for (const { call, token } of cms.calls) expect(token, call).toBe(call.startsWith('GET') ? null : SERVICE_TOKEN_SYNC);
+  });
+
+  it('writes nothing without a service token', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { cms, response } = await checkIn({});
+    expect(response.status).toBe(500);
+    expect(guestPages(cms)).toEqual([]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('SERVICE_TOKEN_SYNC is missing'));
+  });
+});
+
+describe('scheduled sync', () => {
+  it('gives each CMS only its own token, and skips one without', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const own = 'b'.repeat(43);
+    const TENANTS = tenants({
+      'tenant:https://one.test': { secret: 's1', vars: { SERVICE_TOKEN_SYNC: own } },
+      'tenant:https://two.test': { secret: 's2' },
+    });
+    const sent: Array<[string, string | null]> = [];
+    const cms = cmsStore();
+    cms.create({ page_type: 'eb_connection', name: 'Acme', lect: { org_id: 'o1' } });
+    cms.create({ page_type: 'event', name: 'Launch', lect: { eventbrite_event_id: 'e1', eventbrite_org_id: 'o1' } });
+    const eb = ebStore({ events: [{ id: 'e1', name: { text: 'Launch' } }], attendees: { e1: [] } });
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      const method = init?.method ?? 'GET';
+      if (url.hostname.includes('eventbriteapi.com')) return eb.handle(url, method);
+      const headers = new Headers(init?.headers);
+      if (method !== 'GET') sent.push([url.origin, headers.get('x-cms-service-token')]);
+      return cms.handle(url, method, init?.body ? JSON.parse(String(init.body)) : undefined, headers);
+    });
+    const EB_TOKENS = kv();
+    EB_TOKENS.get = (async () => 'eb-token') as never;
+    const work: Promise<unknown>[] = [];
+    // The Worker's own secret is for the CMS in its settings, so neither tenant may get it.
+    await worker.scheduled({} as ScheduledController, env({ TENANTS, EB_TOKENS, SERVICE_TOKEN_SYNC }), { waitUntil: (job: Promise<unknown>) => work.push(job) } as unknown as ExecutionContext);
+    await Promise.all(work);
+
+    expect(sent.length).toBeGreaterThan(0);
+    expect(new Set(sent.map(String))).toEqual(new Set([`https://one.test,${own}`]));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('https://two.test'), expect.objectContaining({ name: 'JobTokenError' }));
   });
 });

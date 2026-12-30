@@ -17,6 +17,7 @@ import {
   soleTenant,
   tenantByRef,
   tenantClientEnv,
+  type Tenant,
 } from '@lionrockjs/worker-cms-plugin';
 import { CmsClient, CmsNotConfiguredError } from './cms';
 import { adminView } from './templates/views';
@@ -29,6 +30,7 @@ import {
   listConnections,
   verifyWebhookPathToken,
 } from './connection';
+import { JobTokenError, jobToken } from './job-token';
 import { processWebhook, type WebhookPayload } from './webhook';
 import { syncAllConnections } from './sync';
 import MANIFEST from './manifest.json';
@@ -42,6 +44,14 @@ interface PluginEnv extends AdminEnv {
   VIEWS: Fetcher;
   EB_TOKENS?: KVNamespace;
   PUBLIC_BASE_URL?: string;
+  /** Service token of the sync job (cron and webhook). For a CMS in TENANTS it goes in that record's `vars`. */
+  SERVICE_TOKEN_SYNC?: string;
+}
+
+/** The sync runs for no user, so it proves itself with its service token. */
+async function syncClient(baseEnv: PluginEnv, tenant: Tenant): Promise<CmsClient> {
+  const cms = new CmsClient(tenantClientEnv(baseEnv, tenant));
+  return cms.asJob(await jobToken(MANIFEST, baseEnv, tenant, 'SERVICE_TOKEN_SYNC', cms));
 }
 
 export default {
@@ -107,7 +117,7 @@ export default {
       const ref = url.searchParams.get('t') ?? '';
       const tenant = ref ? await tenantByRef(baseEnv, ref) : await soleTenant(baseEnv);
       if (!tenant) return new Response('bad token', { status: 403 });
-      return handleWebhook(request, tenantClientEnv(baseEnv, tenant), ctx, Number(webhookMatch[1]), webhookMatch[2]);
+      return handleWebhook(request, baseEnv, tenant, ctx, Number(webhookMatch[1]), webhookMatch[2]);
     }
 
     return new Response('not found', { status: 404 });
@@ -121,7 +131,7 @@ export default {
         const tenantEnv = tenantClientEnv(env, tenant);
         try {
           // One tenant's failure must not starve the others' 15-min sync.
-          const cms = new CmsClient(tenantEnv);
+          const cms = await syncClient(env, tenant);
           const connections = await listConnections(cms);
           await syncAllConnections(
             cms,
@@ -139,12 +149,14 @@ export default {
 
 async function handleWebhook(
   request: Request,
-  env: PluginEnv,
+  baseEnv: PluginEnv,
+  tenant: Tenant,
   ctx: ExecutionContext | undefined,
   connectionId: number,
   token: string,
 ): Promise<Response> {
   if (request.method !== 'POST') return new Response('method not allowed', { status: 405 });
+  const env = tenantClientEnv(baseEnv, tenant);
   const signKey = env.SIGN_KEY || env.PLUGIN_SECRET;
   if (!signKey) return new Response('server misconfigured', { status: 500 });
   if (!(await verifyWebhookPathToken(signKey, connectionId, token))) {
@@ -156,8 +168,9 @@ async function handleWebhook(
 
   let cms: CmsClient;
   try {
-    cms = new CmsClient(env);
-  } catch {
+    cms = await syncClient(baseEnv, tenant);
+  } catch (error) {
+    if (error instanceof JobTokenError) console.error(`[eventbrite] ${error.message}`);
     return new Response('server misconfigured', { status: 500 });
   }
 

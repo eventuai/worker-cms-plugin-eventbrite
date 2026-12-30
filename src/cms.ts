@@ -22,6 +22,7 @@ import {
   CmsApiError,
   CmsNotConfiguredError,
 } from '@lionrockjs/worker-cms-plugin';
+import { takesJobToken } from './job-token';
 import { PageRefClient } from './page-ref';
 
 /** Manifest id — must equal MANIFEST.id and the CMS-registered plugin id. */
@@ -50,6 +51,7 @@ export class CmsClient extends PageRefClient {
   private actingUserToken: string | null = null;
   /** Only the check-in report shows guests, and only to someone who may see them. */
   private canRevealPii = false;
+  private jobProof?: string;
 
   constructor(env: CmsClientEnv) {
     super({
@@ -57,7 +59,7 @@ export class CmsClient extends PageRefClient {
       pluginSecret: env.PLUGIN_SECRET,
       pluginId: PLUGIN_ID,
       // Every call carries the plugin secret, so a redirect is never followed.
-      fetcher: (input, init) => signedCmsFetch(env.PLUGIN_SECRET, input, { ...this.actingRequestInit(init), redirect: 'manual' }),
+      fetcher: (input, init) => signedCmsFetch(env.PLUGIN_SECRET, input, { ...this.actingRequestInit(String(input), init), redirect: 'manual' }),
     });
   }
 
@@ -69,14 +71,21 @@ export class CmsClient extends PageRefClient {
     return this;
   }
 
+  /** Proves the writes of a job without a user (job-token.ts). */
+  asJob(token: string | undefined): this {
+    this.jobProof = token;
+    return this;
+  }
+
   get hasActingUser(): boolean {
     return this.actingUserId !== null;
   }
 
-  private actingRequestInit(init?: RequestInit): RequestInit {
+  private actingRequestInit(url: string, init?: RequestInit): RequestInit {
     const headers = new Headers(init?.headers);
     if (this.actingUserId) headers.set('x-acting-user-id', this.actingUserId);
     if (this.actingUserToken) headers.set('x-acting-user-token', this.actingUserToken);
+    if (this.jobProof && takesJobToken(init?.method, url, false)) headers.set('x-cms-service-token', this.jobProof);
     // Syncing never reads a guest's name or address: those come from Eventbrite.
     if (!this.canRevealPii) headers.set('x-mask-style', 'partial');
     return { ...init, headers: Object.fromEntries(headers.entries()) };

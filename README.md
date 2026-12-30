@@ -87,6 +87,33 @@ Eventbrite  ──webhook──▶  this Worker  ──Plugin API write──▶
    (Eventbrite → Account Settings → Developer → API Keys → your private token),
    and **Connect**. Then **Import** an event.
 
+## Service token
+
+The 15-minute sync and the webhook runs with no signed-in user. The manifest requires `scoped-service-identity`,
+so the CMS refuses every write that has neither a proven user nor a service token.
+Issue one grant for each CMS (job `sync`), as described in `docs/plugin-service-grants.md`
+of the CMS:
+
+- `actions`: `page-create`, `page-update`, `page-publish` (for event dates; the plugin
+  cannot publish pages)
+- `types` and `wholeTypes`: `event`, `mail_list`, `guest`, `eb_connection`
+
+If the CMS charges credits for creating a guest, it refuses the sync's new guests: a
+job has no user to charge.
+
+Keep the token with the CMS it belongs to:
+
+- A CMS enrolled in `TENANTS`: add `SERVICE_TOKEN_SYNC` to `vars` in the KV record
+  `tenant:<CMS origin>`, and leave the rest of the record as it is.
+- A single CMS set with `CMS_URL`: `wrangler secret put SERVICE_TOKEN_SYNC`. The Worker never
+  uses this secret for a CMS in `TENANTS`.
+
+Without the token neither writes anything (the webhook answers 500), and the Worker log names `SERVICE_TOKEN_SYNC`. Install the grant, the
+token and this version of the plugin together: the CMS takes the token only once it
+has seen this manifest, and refuses unproven writes from then on. It then also checks
+the CMS role of signed-in users: importing an event needs `content:write` and
+`content:publish`, because it sets the dates.
+
 ## Local development
 
 Run all three Workers (`cms`, `cms-plugin-events`, this one) with
